@@ -1,9 +1,9 @@
 """The saved seven-lot case, a moving reference and independent hand arithmetic."""
 
-from dataclasses import replace
 import json
-from pathlib import Path
 import shutil
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -124,7 +124,13 @@ def test_last_start_tie_and_no_lookahead_across_gap(tmp_path):
     tied = TWO + SHIFT.replace("50000000", "0")
     nosync = TWO + "1,-1,0,G,B,1,0\n" + SHIFT.replace("1,-1", "2,-1")
     same = simulate(tmp_path, "tied", tied)
-    assert compare(same, same)["reference"] == dict(event=1, receive_ns=0, bid=103, ask=105, midpoint2=208)
+    assert compare(same, same)["reference"] == {
+        "event": 1,
+        "receive_ns": 0,
+        "bid": 103,
+        "ask": 105,
+        "midpoint2": 208,
+    }
     recovered = simulate(tmp_path, "later", nosync)
     with pytest.raises(ValueError, match="export A.*synchronized"):
         compare(recovered, recovered)
@@ -137,7 +143,7 @@ def test_size_is_bounded_by_fills():
         Scenario(),
         "Immediate",
         1,
-        fills=[dict(quantity=qty, price=100, event=0, arrival_ns=0)],
+        fills=[{"quantity": qty, "price": 100, "event": 0, "arrival_ns": 0}],
         filled=qty,
     )
     other = replace(run, fills=[], filled=0, unfilled=qty)
@@ -229,7 +235,7 @@ def test_real_recording_separates_completion_from_cost(tmp_path):
             runs[penalty, ms] = path
         pair = compare(runs[penalty, 0], runs[penalty, 55])
         assert (pair["a"]["filled"], pair["b"]["filled"]) == (25, 10)
-        assert pair["penalty"] == dict(fixed_fills_intercept2=-1110, per_tick2=30, tie_ticks="37")
+        assert pair["penalty"] == {"fixed_fills_intercept2": -1110, "per_tick2": 30, "tie_ticks": "37"}
         assert pair["delta"]["cost2"] == -1110 + 30 * penalty
         assert pair["alignment"]["matched_price2"] == 0
     page = comparison_report(pair)

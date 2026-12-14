@@ -119,7 +119,7 @@ def main(argv=None):
         (args.out/"report.html").write_text(simulation_report(result,sql))
         print(json.dumps({"filled":result.filled,"unfilled":result.unfilled,"shortfall2":result.shortfall2,"out":str(args.out)}))
         return 0
-    except (ValueError,OverflowError,OSError,StopIteration,ImportError,KeyError) as error:
+    except (ValueError, TypeError, OverflowError, OSError, StopIteration, ImportError, KeyError) as error:
         parser.exit(2,f"queuecraft: {error}\n")
 
 

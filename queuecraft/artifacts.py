@@ -1,8 +1,8 @@
 """Strict local readers shared by verification and paired replay."""
 
-from dataclasses import fields
 import hashlib
 import json
+from dataclasses import fields
 from pathlib import Path
 
 from .policies import POLICIES
@@ -36,7 +36,7 @@ def read_json(path):
         Path(path).read_text(), object_pairs_hook=object_members, parse_constant=nonfinite
     )
     if not isinstance(document, dict):
-        raise ValueError("expected a JSON object")
+        raise TypeError(f"{Path(path).name} must contain a JSON object")
     return document
 
 
@@ -68,7 +68,7 @@ def _check_json(expected, saved, where):
 def _receipt(path, actual, message):
     try:
         _check_json(actual, read_json(path), path.name)
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         raise ValueError(f"{message} – {exc}") from exc
 
 
@@ -95,7 +95,7 @@ def accounting(result):
 def _settings(kind, data):
     name = f"config.json.{kind.__name__.lower()}"
     if not isinstance(data, dict):
-        raise ValueError(f"{name} must be a JSON object")
+        raise TypeError(f"{name} must be a JSON object")
     _keys({field.name for field in fields(kind)}, data.keys(), name)
     try:
         return kind(**data)
