@@ -86,6 +86,7 @@ def test_partial_empty_and_odd_ticks(tmp_path, side):
     c = simulate(tmp_path, "none", rows, *flags, "--liquidity-ppm", "0")
     p = compare(a, b)
     assert p["reference"]["midpoint2"] == 201
+    assert p["penalty"]["tie_ticks"] == "3/4"
     assert set(p["changes"]) == {"fee_ppm", "liquidity_ppm"}
     assert (p["a"]["cost2"], p["b"]["cost2"]) == (9, 83)
     assert (p["alignment"]["one_sided_price2"], p["delta"]["fees2"], p["delta"]["penalty2"]) == (-4, -2, 80)
@@ -151,3 +152,26 @@ def test_bad_second_export_never_writes_a_report(tmp_path, capsys, field):
     if field in ("ack_delay_ns", "unlisted", "new_flag"):
         refuses(capsys, field, "verify", copy)
     assert not page.exists()
+
+
+def test_real_recording_separates_completion_from_cost(tmp_path):
+    from queuecraft.report import comparison_report
+    runs = {}
+    for penalty in (10, 36, 37, 38):
+        for ms in (0, 55):
+            path = tmp_path / f"{penalty}-{ms}"
+            main(["simulate", str(ROOT / "examples/recorded.csv"), "--size", "25", "--policy", "twap",
+                  "--recording-metadata", str(ROOT / "examples/recorded-provenance.json"), "--latency-ms",
+                  str(ms), "--penalty-ticks", str(penalty), "--out", str(path)])
+            runs[penalty, ms] = path
+        pair = compare(runs[penalty, 0], runs[penalty, 55])
+        assert (pair["a"]["filled"], pair["b"]["filled"]) == (25, 10)
+        assert pair["penalty"] == dict(fixed_fills_intercept2=-1110, per_tick2=30, tie_ticks="37")
+        assert pair["delta"]["cost2"] == -1110 + 30 * penalty
+        assert pair["alignment"]["matched_price2"] == 0
+    page = comparison_report(pair)
+    assert "37 ticks per unfinished lot" in page and "Completion differs" in page
+    assert "PolyOrderbooks" in page
+    reverse = compare(runs[10, 55], runs[10, 0])
+    assert reverse["penalty"]["tie_ticks"] == "37"
+    assert "A costs more above" in comparison_report(reverse)

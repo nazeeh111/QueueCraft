@@ -45,6 +45,25 @@ queuecraft compare view-0 view-1 --html moving.html
 
 The saved numbers answer different questions. The new comparison fixes the opening midpoint before looking at either cost. It changes no fill, registered study, policy or export.
 
+## When fewer fills cost less
+
+The [31-second recorded excerpt](DATA.md) comes from PolyOrderbooks (2026), *Polymarket Crypto 5-Minute Markets: 1-Second L2 Order Books*, CC BY 4.0. The recording uses the repository's normalized window and declared recorder bounds. Only the orders are simulated.
+
+```sh
+for ms in 0 55; do
+  queuecraft simulate examples/recorded.csv --size 25 --policy twap \
+    --recording-metadata examples/recorded-provenance.json --latency-ms "$ms" \
+    --out "tape-$ms"
+done
+queuecraft compare tape-0 tape-55 --html tape.html
+```
+
+Under the default ten-tick penalty, A fills 25 lots for 1,210 half units. B fills 10 for 400. The first ten have identical prices. Moving lots 11–25 from filled to unfinished removes 1,110 half units of price cost while adding 300 half units of penalty.
+
+For these fixed fills, the difference B − A at penalty `p` is `−1110 + 30p`. At 36 ticks it is −30, at **37** it is zero and at 38 it is +30. An unfinished order can look cheaper solely because of this scoring choice.
+
+The JSON `penalty` object gives the intercept and slope in half units. `tie_ticks` is an exact rational string for its crossing, possibly negative. A fraction identifies a crossing between accepted whole-tick penalties. If completion is equal, the slope is zero and there is no unique crossing. A new simulation at a different penalty may make different decisions, especially for horizon policies.
+
 ## Reading the JSON
 
 * A and B must have the same input bytes, parent intent, policy and recorder end. Every scenario field appears in each run. `changes` lists the fields with different values. Several changes together cannot identify an individual effect.

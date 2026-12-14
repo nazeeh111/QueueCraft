@@ -30,7 +30,7 @@ After [installing current source](#current-source-first-run), replay both sides 
 queuecraft compare docs/presentation/latency-0 docs/presentation/latency-55 --html pair.html
 ```
 
-**Lots 3–4** move from 100 to 99 ticks. Both fee totals stay fixed. The cost difference is +4 half units, or two tick × lot units. The [paired replay guide](docs/COMPARE.md) also shows why two saved costs of 14 can become 14 and 56 at the same starting midpoint. The command prints JSON and refuses to overwrite the report.
+**Lots 3–4** move from 100 to 99 ticks. Both fee totals stay fixed. The cost difference is +4 half units, or two tick × lot units. The [paired replay guide](docs/COMPARE.md) also shows why two saved costs of 14 can become 14 and 56 at the same starting midpoint. On the [recorded window](docs/COMPARE.md#when-fewer-fills-cost-less), B completes just 10 of 25 lots. See why its apparent saving disappears when the penalty reaches 37 ticks. The command prints JSON and refuses to overwrite the report.
 
 ## Check the native engine first
 

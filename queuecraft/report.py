@@ -48,7 +48,8 @@ def comparison_report(pair):
     quantity = intent["quantity"]
     net = d["cost2"]
     change = f'{half(abs(net))} tick × lot units'
-    headline = heading + (f' by {change}' if net else '')
+    headline = (f'A filled {a["filled"]} lots and B filled {b["filled"]}' if d["filled"]
+                else heading + (f' by {change}' if net else ''))
     body = f'''<article class="pair">
 <header><div class="eyebrow">QueueCraft / Paired replay</div><h1>{headline}</h1>
 <p>{intent["side"].capitalize()} {quantity} lots · {html.escape(pair["policy"])} policy ·
@@ -56,6 +57,21 @@ Both native replays and their SQL receipts agree with the saved records.</p></he
 <p>We measure both orders against the same recorded midpoint of
 <strong>{half(ref["midpoint2"])} ticks</strong>. Each cost unit below is half a tick × lot.
 A positive change means B cost more in this model.</p>'''
+    if d["filled"]:
+        tie = pair["penalty"]["tie_ticks"]
+        above, below = ("B", "A") if d["unfilled"] > 0 else ("A", "B")
+        if tie.startswith("-"):
+            note = f"{above} costs more for every nonnegative penalty."
+        else:
+            note = (f"The costs meet at <strong>{tie} ticks per unfinished lot</strong>. "
+                    f"{above} costs more above this point." +
+                    (f" Below it, {below} costs more." if tie != "0" else ""))
+            if "/" in tie:
+                note += " The crossing falls between whole-tick settings."
+        body += f'''<p class="notice"><strong>Completion differs.</strong> A filled {a["filled"]} of {quantity} lots
+and B filled {b["filled"]} of {quantity}. At {intent["penalty_ticks"]} penalty ticks per unfinished lot,
+{heading if net else "the costs match"}. {note} This calculation holds fills fixed.
+Changing the penalty before replay can change policy decisions.</p>'''
     if d["saved_midpoint2"]:
         body += f'''<p class="notice"><strong>The original references differ.</strong>
 The saved costs used the first valid view in each run, at {half(a["saved_midpoint2"])}
@@ -124,7 +140,12 @@ sensitivity to assumptions on one recording. It cannot establish live performanc
                   columns, "All scenario settings")
     body += table([dict(name=k, value=v) for k, v in intent.items()],
                   [("name", "Field"), ("value", "Value")], "Common parent order")
-    return shell("QueueCraft | Paired replay", body + '</details></article>')
+    body += "</details>"
+    if pair["input_sha256"] == "c02cc174470b77a7ca93464048469e63e44741d6141b25a9de49dce54421fe25":
+        body += '''<p>Normalized 31-second excerpt from PolyOrderbooks (2026),
+<a href="https://huggingface.co/datasets/polyorderbooks/polymarket-crypto-5min-l2/tree/2e74c05ab8c0f5cc5379ca934c2abef857ef2a62">Polymarket Crypto 5-Minute Markets</a> ·
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>'''
+    return shell("QueueCraft | Paired replay", body + "</article>")
 
 
 def simulation_report(result, sql):

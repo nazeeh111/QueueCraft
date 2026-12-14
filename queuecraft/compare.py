@@ -1,5 +1,6 @@
 """Paired sensitivity analysis of two independently replayed local exports."""
 from dataclasses import asdict
+from fractions import Fraction
 from pathlib import Path
 
 from . import __version__
@@ -81,6 +82,15 @@ def _align(a: Simulation, b: Simulation, mid2: int) -> dict:
                 changed_completion_lots=switched, ranges=changed)
 
 
+def _penalty(delta: dict) -> dict:
+    """Revalue only the recorded fills. A new policy run could change them."""
+    slope = 2 * delta["unfilled"]
+    constant = delta["price2"] + delta["fees2"]
+    crossing = Fraction(-constant, slope) if slope else None
+    return dict(fixed_fills_intercept2=constant, per_tick2=slope,
+                tie_ticks=str(crossing) if crossing is not None else None)
+
+
 def compare(a: Path, b: Path) -> dict:
     """Return B minus A at the last recorded midpoint through parent start."""
     left, digest, reference, sql_a = _load("A", a)
@@ -104,5 +114,5 @@ def compare(a: Path, b: Path) -> dict:
         "policy": left.policy, "recording_end_ns": left.recording_end_ns, "intent": asdict(left.intent),
         "reference": reference, "changes": [k for k in sa if sa[k] != sb[k]],
         "a": {**x, "scenario": sa, "sql": sql_a}, "b": {**y, "scenario": sb, "sql": sql_b},
-        "delta": delta, "alignment": alignment,
+        "delta": delta, "alignment": alignment, "penalty": _penalty(delta),
     }
