@@ -74,7 +74,7 @@ The JSON `penalty` object gives the intercept and slope in half units. `tie_tick
 
 ## When the pair is refused
 
-Run `queuecraft verify` on the named directory. Recover the original complete input, configuration, result and SQL receipt together. Schema 2 requires all fields, even a delay equal to its default. A legacy export needs its recorded source version. If the original is unavailable, create a new simulation in a new directory and label the change. The command never repairs evidence by guessing a setting.
+Run `queuecraft verify` on the named directory. Recover the original complete input, configuration, result and SQL receipt together. Schema 2 requires all fields, even a delay equal to its default. The declared recorder end must reach the parent deadline. A lower-level SDK run can model earlier expiry, but a truncated recording cannot serve as a complete batch comparison. The saved midpoint sum must fit the signed 64-bit SQL field `benchmark2`. A legacy export needs its recorded source version. If the original is unavailable, create a new simulation in a new directory and label the change. The command never repairs evidence by guessing a setting.
 
 A successful replay establishes consistency with the current implementation. It cannot authenticate who generated the files. Both runs are hypothetical. Recorded liquidity does not respond to the order. Missing completion carries an explicit fixed penalty. The result cannot estimate opportunity cost in an actual market or rank policies in general.
 

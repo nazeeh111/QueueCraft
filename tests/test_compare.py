@@ -1,4 +1,5 @@
 """The saved seven-lot case, a moving reference and independent hand arithmetic."""
+
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -21,8 +22,24 @@ SHIFT = "1,-1,50000000,S,B,103,10000\n1,-1,50000000,S,A,105,10000\n"
 def simulate(tmp, name, rows=TWO + SHIFT, *flags):
     file, dest = tmp / "tape.csv", tmp / name
     file.write_text(HEADER + rows)
-    assert main(["simulate", str(file), "--size", "7", "--deadline", "3",
-                 "--recording-end-ns", "7000000000", "--out", str(dest), *flags]) == 0
+    assert (
+        main(
+            [
+                "simulate",
+                str(file),
+                "--size",
+                "7",
+                "--deadline",
+                "3",
+                "--recording-end-ns",
+                "7000000000",
+                "--out",
+                str(dest),
+                *flags,
+            ]
+        )
+        == 0
+    )
     return dest
 
 
@@ -38,6 +55,7 @@ def refuses(capsys, message, *args):
 def test_shipped_pair_and_read_only_outputs(tmp_path, capsys):
     def inputs():
         return {p: p.read_bytes() for d in (A, B) for p in d.iterdir()}
+
     before = inputs()
     page = tmp_path / "one.html"
     assert main(["compare", str(A), str(B), "--html", str(page)]) == 0
@@ -45,9 +63,14 @@ def test_shipped_pair_and_read_only_outputs(tmp_path, capsys):
     assert data["changes"] == ["latency_ns"]
     assert [data[k]["cost2"] for k in ("a", "b", "delta")] == [24, 28, 4]
     assert data["alignment"]["ranges"] == [
-        {"first": 3, "last": 4, "price_delta2": 4,
-         "a": {"event": 0, "price": 100, "arrival_ns": 0},
-         "b": {"event": 1, "price": 99, "arrival_ns": 55_000_000}}]
+        {
+            "first": 3,
+            "last": 4,
+            "price_delta2": 4,
+            "a": {"event": 0, "price": 100, "arrival_ns": 0},
+            "b": {"event": 1, "price": 99, "arrival_ns": 55_000_000},
+        }
+    ]
     html = page.read_text()
     assert "3–4" in html and "100 ticks · event 0" in html and "B costs more by 2" in html
     assert "<script" not in html and "https:" not in html and str(A) not in html
@@ -109,17 +132,28 @@ def test_last_start_tie_and_no_lookahead_across_gap(tmp_path):
 
 def test_size_is_bounded_by_fills():
     qty = 10_000_000
-    run = Simulation(Intent("buy", qty, 0, 1), Scenario(), "Immediate", 1,
-                     fills=[dict(quantity=qty, price=100, event=0, arrival_ns=0)], filled=qty)
+    run = Simulation(
+        Intent("buy", qty, 0, 1),
+        Scenario(),
+        "Immediate",
+        1,
+        fills=[dict(quantity=qty, price=100, event=0, arrival_ns=0)],
+        filled=qty,
+    )
     other = replace(run, fills=[], filled=0, unfilled=qty)
     change = _align(run, other, 199)
     assert len(change["ranges"]) == 1 and change["one_sided_price2"] == -qty
 
 
-@pytest.mark.parametrize("field, option, value", [
-    ("intent", "--size", "8"), ("policy", "--policy", "twap"),
-    ("recording_end_ns", "--recording-end-ns", "8000000000"),
-    ("input recordings", "--side", "buy")])
+@pytest.mark.parametrize(
+    "field, option, value",
+    [
+        ("intent", "--size", "8"),
+        ("policy", "--policy", "twap"),
+        ("recording_end_ns", "--recording-end-ns", "8000000000"),
+        ("input recordings", "--side", "buy"),
+    ],
+)
 def test_pair_contract(tmp_path, field, option, value):
     a = simulate(tmp_path, "a")
     b = simulate(tmp_path, "b", TWO if field == "input recordings" else TWO + SHIFT, option, value)
@@ -127,8 +161,21 @@ def test_pair_contract(tmp_path, field, option, value):
         compare(a, b)
 
 
-@pytest.mark.parametrize("field", ["ack_delay_ns", "side", "policy", "intent", "unlisted", "new_flag",
-                                    "recording_end_ns", "input_sha256", "sql", "result"])
+@pytest.mark.parametrize(
+    "field",
+    [
+        "ack_delay_ns",
+        "side",
+        "policy",
+        "intent",
+        "unlisted",
+        "new_flag",
+        "recording_end_ns",
+        "input_sha256",
+        "sql",
+        "result",
+    ],
+)
 def test_bad_second_export_never_writes_a_report(tmp_path, capsys, field):
     copy = tmp_path / "b"
     shutil.copytree(B, copy)
@@ -156,13 +203,29 @@ def test_bad_second_export_never_writes_a_report(tmp_path, capsys, field):
 
 def test_real_recording_separates_completion_from_cost(tmp_path):
     from queuecraft.report import comparison_report
+
     runs = {}
     for penalty in (10, 36, 37, 38):
         for ms in (0, 55):
             path = tmp_path / f"{penalty}-{ms}"
-            main(["simulate", str(ROOT / "examples/recorded.csv"), "--size", "25", "--policy", "twap",
-                  "--recording-metadata", str(ROOT / "examples/recorded-provenance.json"), "--latency-ms",
-                  str(ms), "--penalty-ticks", str(penalty), "--out", str(path)])
+            main(
+                [
+                    "simulate",
+                    str(ROOT / "examples/recorded.csv"),
+                    "--size",
+                    "25",
+                    "--policy",
+                    "twap",
+                    "--recording-metadata",
+                    str(ROOT / "examples/recorded-provenance.json"),
+                    "--latency-ms",
+                    str(ms),
+                    "--penalty-ticks",
+                    str(penalty),
+                    "--out",
+                    str(path),
+                ]
+            )
             runs[penalty, ms] = path
         pair = compare(runs[penalty, 0], runs[penalty, 55])
         assert (pair["a"]["filled"], pair["b"]["filled"]) == (25, 10)
@@ -175,3 +238,80 @@ def test_real_recording_separates_completion_from_cost(tmp_path):
     reverse = compare(runs[10, 55], runs[10, 0])
     assert reverse["penalty"]["tie_ticks"] == "37"
     assert "A costs more above" in comparison_report(reverse)
+
+
+def test_deadline_is_inclusive_and_coverage_cannot_be_silently_shortened(tmp_path, capsys):
+    full = simulate(tmp_path, "full", TWO, "--deadline", "1", "--recording-end-ns", "1000000000")
+    assert compare(full, full)["delta"]["cost2"] == 0
+    short = tmp_path / "short"
+    shutil.copytree(full, short)
+    for file in ("config.json", "result.json"):
+        p = short / file
+        doc = json.loads(p.read_text())
+        doc["recording_end_ns"] = 50_000_000
+        p.write_text(json.dumps(doc))
+    refuses(capsys, "coverage", "verify", short)
+    for a, b, side in ((full, short, "B"), (short, full, "A")):
+        page = tmp_path / "no.html"
+        refuses(
+            capsys,
+            f"export {side} failed verification – declared recording coverage",
+            "compare",
+            a,
+            b,
+            "--html",
+            page,
+        )
+        assert not page.exists()
+
+
+@pytest.mark.parametrize(
+    "name,attr",
+    [
+        ("config", "schema_version"),
+        ("config", "input_sha256"),
+        ("config", "policy"),
+        ("sql", "version"),
+        ("result", "quantity"),
+        ("result", "surprise"),
+    ],
+)
+def test_missing_and_extra_fields_identify_the_first_path(tmp_path, capsys, name, attr):
+    altered = tmp_path / "changed"
+    shutil.copytree(A, altered)
+    path = altered / (name + ".json")
+    doc = json.loads(path.read_text())
+    parent = doc["fills"][0] if attr == "quantity" else doc
+    if attr == "surprise":
+        parent[attr] = "extra"
+    else:
+        del parent[attr]
+    path.write_text(json.dumps(doc))
+    key = name + ".json" + (".fills[0]" if attr == "quantity" else "")
+    kind = "unexpected" if attr == "surprise" else "missing"
+    refuses(capsys, f"{key} {kind} field {attr}", "verify", altered)
+
+
+def test_sql_signed_midpoint_limit_is_checked_before_publication(tmp_path, capsys):
+    for bid in (2**62 - 1, 2**62):
+        tape = tmp_path / "large.csv"
+        tape.write_text(HEADER + f"0,-1,0,S,B,{bid},10000\n0,-1,0,S,A,{bid + 1},10000\n")
+        dest = tmp_path / str(bid)
+        args = [
+            "simulate",
+            str(tape),
+            "--deadline",
+            "0",
+            "--recording-end-ns",
+            "0",
+            "--size",
+            "1",
+            "--out",
+            str(dest),
+        ]
+        if bid == 2**62 - 1:
+            assert main(args) == 0
+            assert compare(dest, dest)["a"]["saved_midpoint2"] == 2**63 - 1
+        else:
+            refuses(capsys, "benchmark2", *args)
+            assert not dest.exists()

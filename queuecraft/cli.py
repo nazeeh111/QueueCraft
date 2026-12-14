@@ -8,9 +8,9 @@ import shutil
 import sys
 
 from . import __version__
-from .artifacts import read_input, read_json, replay_export
+from .artifacts import accounting, batch, read_input, read_json, replay_export
 from .policies import POLICIES
-from .sdk import Intent, Scenario, events_from_csv, integer, run
+from .sdk import Intent, Scenario, events_from_csv
 
 
 def main(argv=None):
@@ -95,7 +95,6 @@ def main(argv=None):
             trace=_native.replay(data)
             with args.out.open("x") as output:output.write(trace)
             print(json.dumps({"out":str(args.out),"sha256":hashlib.sha256(trace.encode()).hexdigest()}));return 0
-        from .reconcile import reconcile
         from .report import simulation_report
         events=events_from_csv(data)
         first=next(e for e in events if e.kind=="S")
@@ -108,14 +107,10 @@ def main(argv=None):
             recording_end_ns=events[0].receive_ns+args.recording_duration_seconds*1_000_000_000
         else:
             recording_end_ns=args.recording_end_ns
-        recording_end_ns=integer(recording_end_ns,"recording_end_ns")
         intent=Intent(args.side,args.size,first.receive_ns,first.receive_ns+args.deadline*1_000_000_000,penalty_ticks=args.penalty_ticks,max_quantity=10_000)
-        if recording_end_ns<intent.deadline_ns:
-            raise ValueError("declared recording coverage ends before requested deadline")
         scenario=Scenario(latency_ns=args.latency_ms*1_000_000,observation_delay_ns=args.observation_ms*1_000_000,ack_delay_ns=args.ack_ms*1_000_000,fee_ppm=args.fee_ppm,liquidity_ppm=args.liquidity_ppm,tie=args.tie)
-        result=run(events,intent,POLICIES[args.policy](),scenario,recording_end_ns=recording_end_ns,trace_books=True)
-        sql=reconcile(result)
-        if sql["violations"]:raise ValueError(sql)
+        result = batch(events, intent, args.policy, scenario, recording_end_ns)
+        sql = accounting(result)
         args.out.mkdir(parents=True,exist_ok=False)
         (args.out/"input.csv").write_text(data)
         (args.out/"config.json").write_text(json.dumps({"schema_version":2,"input_sha256":hashlib.sha256(data.encode()).hexdigest(),"recording_end_ns":recording_end_ns,"intent":asdict(intent),"scenario":asdict(scenario),"policy":args.policy},indent=2)+"\n")

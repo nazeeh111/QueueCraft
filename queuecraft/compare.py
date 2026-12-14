@@ -1,4 +1,5 @@
 """Paired sensitivity analysis of two independently replayed local exports."""
+
 from dataclasses import asdict
 from fractions import Fraction
 from pathlib import Path
@@ -16,8 +17,13 @@ def _load(label: str, root: Path):
         event, _, received, valid, bids, asks = _levels(result.book_trace[start])
         if not valid or not bids or not asks:
             raise ValueError("the starting book must be synchronized and two-sided")
-        reference = dict(event=event, receive_ns=received, bid=bids[0][0], ask=asks[0][0],
-                         midpoint2=bids[0][0] + asks[0][0])
+        reference = dict(
+            event=event,
+            receive_ns=received,
+            bid=bids[0][0],
+            ask=asks[0][0],
+            midpoint2=bids[0][0] + asks[0][0],
+        )
         # The SQL and trace checks have completed. Retain only what the pair uses.
         result.book_trace.clear()
         result.decisions.clear()
@@ -36,9 +42,19 @@ def _totals(run: Simulation, mid2: int) -> dict:
     adjustment2 = run.inventory * (run.benchmark2 - mid2)
     if cost2 != -2 * run.cash - run.inventory * mid2 + penalty2 or cost2 != run.shortfall2 + adjustment2:
         raise ValueError("fill, cash and original cost calculations disagree")
-    return dict(filled=run.filled, unfilled=run.unfilled, cash=run.cash, inventory=run.inventory,
-                saved_midpoint2=run.benchmark2, saved_cost2=run.shortfall2, adjustment2=adjustment2,
-                price2=price2, fees2=2 * run.fees, penalty2=penalty2, cost2=cost2)
+    return dict(
+        filled=run.filled,
+        unfilled=run.unfilled,
+        cash=run.cash,
+        inventory=run.inventory,
+        saved_midpoint2=run.benchmark2,
+        saved_cost2=run.shortfall2,
+        adjustment2=adjustment2,
+        price2=price2,
+        fees2=2 * run.fees,
+        penalty2=penalty2,
+        cost2=cost2,
+    )
 
 
 def _spans(run: Simulation):
@@ -78,8 +94,13 @@ def _align(a: Simulation, b: Simulation, mid2: int) -> dict:
         if amount or x is None or y is None:
             changed.append(dict(first=previous + 1, last=stop, a=x, b=y, price_delta2=amount))
         previous = stop
-    return dict(matched_price2=matched2, one_sided_price2=one_sided2, repriced_lots=repriced,
-                changed_completion_lots=switched, ranges=changed)
+    return dict(
+        matched_price2=matched2,
+        one_sided_price2=one_sided2,
+        repriced_lots=repriced,
+        changed_completion_lots=switched,
+        ranges=changed,
+    )
 
 
 def _penalty(delta: dict) -> dict:
@@ -87,8 +108,11 @@ def _penalty(delta: dict) -> dict:
     slope = 2 * delta["unfilled"]
     constant = delta["price2"] + delta["fees2"]
     crossing = Fraction(-constant, slope) if slope else None
-    return dict(fixed_fills_intercept2=constant, per_tick2=slope,
-                tie_ticks=str(crossing) if crossing is not None else None)
+    return dict(
+        fixed_fills_intercept2=constant,
+        per_tick2=slope,
+        tie_ticks=str(crossing) if crossing is not None else None,
+    )
 
 
 def compare(a: Path, b: Path) -> dict:
@@ -110,9 +134,17 @@ def compare(a: Path, b: Path) -> dict:
         raise ValueError("price attribution disagrees with fill totals")
     sa, sb = asdict(left.scenario), asdict(right.scenario)
     return {
-        "schema": "queuecraft.comparison.v1", "version": __version__, "input_sha256": digest,
-        "policy": left.policy, "recording_end_ns": left.recording_end_ns, "intent": asdict(left.intent),
-        "reference": reference, "changes": [k for k in sa if sa[k] != sb[k]],
-        "a": {**x, "scenario": sa, "sql": sql_a}, "b": {**y, "scenario": sb, "sql": sql_b},
-        "delta": delta, "alignment": alignment, "penalty": _penalty(delta),
+        "schema": "queuecraft.comparison.v1",
+        "version": __version__,
+        "input_sha256": digest,
+        "policy": left.policy,
+        "recording_end_ns": left.recording_end_ns,
+        "intent": asdict(left.intent),
+        "reference": reference,
+        "changes": [k for k in sa if sa[k] != sb[k]],
+        "a": {**x, "scenario": sa, "sql": sql_a},
+        "b": {**y, "scenario": sb, "sql": sql_b},
+        "delta": delta,
+        "alignment": alignment,
+        "penalty": _penalty(delta),
     }
