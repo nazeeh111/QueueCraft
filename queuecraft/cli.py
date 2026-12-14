@@ -8,51 +8,9 @@ import shutil
 import sys
 
 from . import __version__
+from .artifacts import read_input, read_json, replay_export
 from .policies import POLICIES
 from .sdk import Intent, Scenario, events_from_csv, integer, run
-
-
-def read_input(path):
-    path=Path(path)
-    maximum=64*1024**2
-    with path.open("rb") as source:
-        data=source.read(maximum+1)
-    if len(data)>maximum:
-        raise ValueError("input exceeds64MiB")
-    return data.decode("ascii")
-
-
-def _read_json(path):
-    def object_members(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError("duplicate JSON object member")
-            result[key] = value
-        return result
-
-    def nonfinite(value):
-        raise ValueError("non-finite JSON number")
-
-    document = json.loads(Path(path).read_text(), object_pairs_hook=object_members, parse_constant=nonfinite)
-    if not isinstance(document, dict):
-        raise ValueError("expected a JSON object")
-    return document
-
-
-def _same_json(expected, saved):
-    """Compare a saved JSON tree without equating booleans and integer fields."""
-    if type(expected) is not type(saved):
-        return False
-    if isinstance(expected, dict):
-        return expected.keys() == saved.keys() and all(
-            _same_json(value, saved[key]) for key, value in expected.items()
-        )
-    if isinstance(expected, list):
-        return len(expected) == len(saved) and all(
-            _same_json(a, b) for a, b in zip(expected, saved)
-        )
-    return expected == saved
 
 
 def main(argv=None):
@@ -96,6 +54,10 @@ def main(argv=None):
     p.add_argument("--raw-archive",type=Path,help="original pinned archive used to prepare these sessions")
     p=commands.add_parser("verify",help="independently reconcile and rerun an exported order")
     p.add_argument("directory",type=Path)
+    p = commands.add_parser("compare", help="verify two saved scenarios and explain B minus A at one opening midpoint")
+    p.add_argument("a", type=Path, help="reference simulation directory")
+    p.add_argument("b", type=Path, help="changed simulation of the same order, policy and recording")
+    p.add_argument("--html", type=Path, help="write a new offline comparison alongside the JSON on stdout")
     args=parser.parse_args(argv)
     try:
         if args.command=="stream":
@@ -108,24 +70,23 @@ def main(argv=None):
             (args.out/"report.html").write_text(study_report(report))
             print(json.dumps({"executed":report["executed"],"attempts":report["attempts"],"report":str(args.out/"report.html")}))
             return 0
-        if args.command=="verify":
-            from .reconcile import reconcile
-            root=args.directory
-            saved=_read_json(root/"result.json")
-            config=_read_json(root/"config.json")
-            if type(config.get("schema_version")) is not int or config["schema_version"]!=2:
-                raise ValueError("legacy export requires its recorded source version; schema2 declares recording_end_ns")
-            data=read_input(root/"input.csv")
-            if hashlib.sha256(data.encode()).hexdigest()!=config["input_sha256"]:
-                raise ValueError("input hash differs from export")
-            result=run(events_from_csv(data),Intent(**config["intent"]),POLICIES[config["policy"]](),Scenario(**config["scenario"]),recording_end_ns=config["recording_end_ns"],trace_books=True)
-            if not _same_json(result.as_dict(),saved):
-                raise ValueError("fresh replay differs from saved trace")
-            sql=reconcile(result)
-            if sql["violations"]:raise ValueError(sql)
-            if not _same_json(sql, _read_json(root/"sql.json")):
-                raise ValueError("fresh SQL accounting differs from saved receipt")
-            print(json.dumps({"replay":"exact","sql":sql}));return 0
+        if args.command == "verify":
+            _, _, _, sql = replay_export(args.directory)
+            print(json.dumps({"replay": "exact", "sql": sql}))
+            return 0
+        if args.command == "compare":
+            from .compare import compare
+            pair = compare(args.a, args.b)
+            if args.html:
+                from .report import comparison_report
+                output = args.html.resolve()
+                if any(output.is_relative_to(root.resolve()) for root in (args.a, args.b)):
+                    raise ValueError("choose an HTML path outside both export directories")
+                page = comparison_report(pair)
+                with args.html.open("x", encoding="utf-8") as file:
+                    file.write(page)
+            print(json.dumps(pair, indent=2))
+            return 0
         data=read_input(args.input)
         from . import _native
         if args.command=="validate":
@@ -141,7 +102,7 @@ def main(argv=None):
         if args.recording_metadata is not None:
             if args.recording_metadata.stat().st_size>65536:
                 raise ValueError("recording metadata exceeds64KiB")
-            recording_end_ns=_read_json(args.recording_metadata)["recording_end_ns"]
+            recording_end_ns=read_json(args.recording_metadata)["recording_end_ns"]
         elif args.recording_duration_seconds is not None:
             if args.recording_duration_seconds<0:raise ValueError("recording duration must be nonnegative")
             recording_end_ns=events[0].receive_ns+args.recording_duration_seconds*1_000_000_000

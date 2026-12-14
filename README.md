@@ -22,6 +22,16 @@ the execution model, not measured network latency or a policy advantage.
 [Download the complete example](https://raw.githubusercontent.com/nazeeh111/QueueCraft/5f4054cfcbf569eb55d9b48856a1bf28bbd6cca5/docs/presentation/worked-example.zip) ·
 [Public C++ header](include/queuecraft/engine.hpp) · [Python consumer](examples/strategy.py)
 
+## Compare the two saved runs
+
+After [installing current source](#current-source-first-run), replay both sides of the figure and open the resulting report locally.
+
+```sh
+queuecraft compare docs/presentation/latency-0 docs/presentation/latency-55 --html pair.html
+```
+
+**Lots 3–4** move from 100 to 99 ticks. Both fee totals stay fixed. The cost difference is +4 half units, or two tick × lot units. The [paired replay guide](docs/COMPARE.md) also shows why two saved costs of 14 can become 14 and 56 at the same starting midpoint. The command prints JSON and refuses to overwrite the report.
+
 ## Check the native engine first
 
 A C++20 compiler and `make` are enough for the bundled synthetic core checks;

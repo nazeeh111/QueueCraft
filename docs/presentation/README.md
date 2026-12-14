@@ -1,6 +1,6 @@
 # A recorded update before arrival
 
-This deliberately small, synthetic example exercises current source 54c24eabf5513632775158a2fd391013dd39ae37. It changes only modeled latency, not the strategy or input. Nothing connects to an exchange.
+This synthetic example was recorded with source 54c24eabf5513632775158a2fd391013dd39ae37. It changes only modeled latency, not the strategy or input. Nothing connects to an exchange.
 
 ## Run it
 
@@ -17,16 +17,18 @@ queuecraft verify /tmp/queuecraft-delayed
 
 Open each `report.html` locally. The saved [zero-latency report](latency-0/report.html) and [55ms report](latency-55/report.html) are the actual CLI outputs. GitHub shows HTML source, so download the complete bundle to open them. Each links its original input, configuration and complete typed result.
 
+Use the [paired replay command](../COMPARE.md) in the current checkout to explain both runs at the same recording midpoint. The original export files and their ZIP are preserved.
+
 ## The exact account
 
-The initial book has bids 100×4,99×6,98×1000 and ask 102×1000. The deeper level keeps this seven-lot parent within the engine's one-percent initial depth cap. At50ms an absolute update changes100-tick bid depth to 2. A later snapshot at 2 s is retained in the recording but cannot change this already-filled order. The independently declared recording end is 7 s; the deadline is 4 s.
+The initial book has bids 100×4,99×6,98×1000 and ask 102×1000. The deeper level keeps this seven-lot parent within the engine's one-percent initial depth cap. At 50 ms an absolute update changes the 100-tick bid depth to 2. A later snapshot at 2 s is retained in the recording but cannot change this already-filled order. The independently declared recording end is 7 s; the deadline is 4 s.
 
 | Modeled arrival | Fills | Gross tick×lot | Per-fill fees | Net cash delta | Inventory |
 | --- | --- | --- | --- | --- | --- |
 | 0ms | 4×100 +3×99 |697|1+1|695|−7lots|
 |55ms|2×100 +5×99|695|1+1|693|−7lots|
 
-Prices are integer ticks, quantities integer lots, money tick×lot units, not dollars. Fee100ppm is rounded upward independently for each fill. Cash is a signed delta account starting at zero. Unknown exchange times remain −1; this example uses synthetic capture timestamps. Both SQL reconciliations contain zero violations. The full exported configurations, including coverage and declared event tie order, remain beside each result.
+Prices are integer ticks, quantities integer lots, money tick×lot units, not dollars. The fee of 100 ppm is rounded upward independently for each fill. Cash is a signed delta account starting at zero. Unknown exchange times remain −1; this example uses synthetic capture timestamps. Both SQL reconciliations contain zero violations. The full exported configurations, including coverage and declared event tie order, remain beside each result.
 
 ## Stream to another process
 
